@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PlanU - 대학생 일정 관리</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7fb;color:#26344b;font-family:Arial,"Malgun Gothic",sans-serif}
+header{background:white;padding:20px 7%;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e8edf4}
+.logo{font-size:25px;font-weight:800;color:#244b83}
+.date{font-size:13px;color:#77849a}
+main{max-width:1050px;margin:30px auto;padding:0 20px}
+.hero{background:linear-gradient(120deg,#203e6c,#5488bd);color:white;padding:35px;border-radius:18px;margin-bottom:22px}
+.hero h1{margin:0 0 10px;font-size:27px}
+.hero p{margin:0;color:#dce9f8}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.card{background:white;border:1px solid #e8edf4;border-radius:14px;padding:20px}
+.stat-label{font-size:13px;color:#8491a4}
+.stat-number{font-size:27px;font-weight:800;margin-top:9px;color:#244b83}
+h2{font-size:18px;margin:0 0 18px}
+.progress{height:9px;background:#eaf0f7;border-radius:20px;overflow:hidden}
+.progress-bar{height:100%;width:0;background:#4b8aca;transition:.3s}
+.section{margin-bottom:20px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+label{font-size:13px;font-weight:600}
+input,select{width:100%;padding:12px;margin-top:7px;border:1px solid #dce3ed;border-radius:8px;font-size:14px;background:white;color:#26344b}
+.full{grid-column:1/-1}
+button{cursor:pointer;border:0;border-radius:8px;padding:11px 16px;font-weight:700}
+.primary{background:#244b83;color:white}
+.primary:hover{background:#19365f}
+.task{display:flex;align-items:center;gap:12px;padding:15px 0;border-bottom:1px solid #edf0f5}
+.task:last-child{border:0}
+.task input{width:18px;height:18px;accent-color:#477db5;margin:0}
+.task-info{flex:1;min-width:0}
+.task-name{font-size:14px;font-weight:700;overflow-wrap:anywhere}
+.task.done .task-name{text-decoration:line-through;color:#a4adba}
+.task-meta{font-size:12px;color:#8b97a8;margin-top:6px}
+.tag{font-size:11px;background:#edf3fa;color:#355d8c;padding:5px 8px;border-radius:6px}
+.dday{font-size:12px;font-weight:700;white-space:nowrap;color:#477db5}
+.delete{background:#fff0f0;color:#d45b5b;padding:8px 10px;font-size:12px}
+.empty{text-align:center;padding:30px;color:#9aa5b4;font-size:14px}
+@media(max-width:650px){
+ header{padding:17px 5%}
+ main{margin:20px auto;padding:0 13px}
+ .stats{grid-template-columns:repeat(2,1fr);gap:9px}
+ .card{padding:15px}
+ .hero{padding:25px 20px}
+ .hero h1{font-size:23px}
+ .task{gap:8px;flex-wrap:wrap}
+ .task-info{min-width:55%}
+ form{grid-template-columns:1fr}
+ .full{grid-column:auto}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">PlanU.</div>
+ <div class="date" id="today"></div>
+</header>
+<main>
+ <section class="hero">
+  <h1>오늘의 계획을 확인해 보세요!</h1>
+  <p>작은 계획이 모여 큰 성취가 됩니다.</p>
+ </section>
+
+ <section class="stats">
+  <div class="card"><div class="stat-label">전체 일정</div><div class="stat-number" id="total">0</div></div>
+  <div class="card"><div class="stat-label">남은 일정</div><div class="stat-number" id="remaining">0</div></div>
+  <div class="card"><div class="stat-label">완료한 일정</div><div class="stat-number" id="completed">0</div></div>
+  <div class="card"><div class="stat-label">달성률</div><div class="stat-number" id="rate">0%</div></div>
+ </section>
+
+ <section class="card section">
+  <h2>📊 나의 학습 진행률</h2>
+  <div class="progress"><div class="progress-bar" id="progress"></div></div>
+  <p class="stat-label" id="progressText">0% 완료</p>
+ </section>
+
+ <section class="card section">
+  <h2>📅 새로운 일정 등록</h2>
+  <form id="addForm">
+   <label>일정 종류
+    <select id="kind">
+     <option>과제</option><option>시험</option><option>팀플</option><option>기타</option>
+    </select>
+   </label>
+   <label>과목명
+    <input id="subject" placeholder="예: 웹프로그래밍" required maxlength="30">
+   </label>
+   <label class="full">할 일
+    <input id="taskName" placeholder="예: HTML 과제 제출하기" required maxlength="70">
+   </label>
+   <label>마감일
+    <input id="due" type="date" required>
+   </label>
+   <div style="display:flex;align-items:end">
+    <button class="primary" style="width:100%">＋ 일정 추가하기</button>
+   </div>
+  </form>
+  <p id="notice" class="stat-label" aria-live="polite"></p>
+ </section>
+
+ <section class="card section">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:15px">
+   <h2 style="margin:0">📝 나의 일정 목록</h2>
+   <select id="filter" style="width:auto;margin:0">
+    <option value="all">전체 일정</option>
+    <option value="active">진행 중</option>
+    <option value="done">완료</option>
+   </select>
+  </div>
+  <div id="tasks"></div>
+  <div id="empty" class="empty" hidden>등록된 일정이 없습니다.</div>
+ </section>
+ <p style="text-align:center;color:#a0aaba;font-size:12px">PlanU · 대학생을 위한 스마트 일정 관리</p>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const today=()=>{
+ const d=new Date();
+ return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+};
+const shift=n=>{
+ const d=new Date();
+ d.setDate(d.getDate()+n);
+ return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+};
+$("today").textContent=new Intl.DateTimeFormat("ko-KR",{
+ year:"numeric",month:"long",day:"numeric",weekday:"long"
+}).format(new Date());
+
+$("due").min=today();
+$("due").value=shift(3);
+
+const INIT_KEY="planu_initialized";
+let tasks=[];
+try{
+ tasks=JSON.parse(localStorage.getItem("planu_tasks")||"[]");
+ if(!Array.isArray(tasks))tasks=[];
+}catch(e){tasks=[];}
+
+if(!localStorage.getItem(INIT_KEY)){
+ localStorage.setItem(INIT_KEY,"1");
+ if(tasks.length===0){
+  tasks=[
+  {id:1,kind:"과제",subject:"웹프로그래밍",name:"HTML 과제 제출하기",due:shift(2),done:false},
+  {id:2,kind:"시험",subject:"자료구조",name:"중간고사 복습하기",due:shift(5),done:false},
+  {id:3,kind:"팀플",subject:"마케팅",name:"팀 프로젝트 자료 조사",due:shift(1),done:true}
+  ];
+  save();
+ }
+}
+
+function save(){
+ localStorage.setItem("planu_tasks",JSON.stringify(tasks));
+}
+
+function escapeHTML(s){
+ return String(s).replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function getDday(date){
+ const diff=Math.round(
+ (new Date(date+"T00:00:00")-new Date(today()+"T00:00:00"))/86400000
+ );
+ if(diff<0)return Math.abs(diff)+"일 지남";
+ if(diff===0)return "D-Day";
+ return "D-"+diff;
+}
+
+function render(){
+ const completed=tasks.filter(t=>t.done).length;
+ const rate=tasks.length?Math.round(completed/tasks.length*100):0;
+
+ $("total").textContent=tasks.length;
+ $("remaining").textContent=tasks.length-completed;
+ $("completed").textContent=completed;
+ $("rate").textContent=rate+"%";
+ $("progress").style.width=rate+"%";
+ $("progressText").textContent=rate+"% 완료";
+
+ const filter=$("filter").value;
+ const list=tasks.filter(t=>
+  filter==="all"||
+  (filter==="done"&&t.done)||
+  (filter==="active"&&!t.done)
+ ).sort((a,b)=>a.due.localeCompare(b.due));
+
+ $("tasks").innerHTML=list.map(t=>`
+  <div class="task ${t.done?"done":""}">
+   <input type="checkbox" data-check="${t.id}" ${t.done?"checked":""}
+    aria-label="완료 처리">
+   <div class="task-info">
+    <div class="task-name">${escapeHTML(t.name)}</div>
+    <div class="task-meta">${escapeHTML(t.subject)} · ${escapeHTML(t.due)}</div>
+   </div>
+   <span class="tag">${escapeHTML(t.kind)}</span>
+   <span class="dday">${t.done?"완료":getDday(t.due)}</span>
+   <button class="delete" data-delete="${t.id}">삭제</button>
+  </div>
+ `).join("");
+
+ $("empty").hidden=list.length>0;
+}
+
+$("addForm").addEventListener("submit",e=>{
+ e.preventDefault();
+ const subject=$("subject").value.trim();
+ const name=$("taskName").value.trim();
+ const due=$("due").value;
+
+ if(!subject||!name||!due)return;
+ if(due<today()){
+  $("notice").textContent="지난 날짜는 선택할 수 없습니다.";
+  return;
+ }
+
+ tasks.push({
+  id:Date.now(),
+  kind:$("kind").value,
+  subject,name,due,done:false
+ });
+
+ save();
+ e.target.reset();
+ $("due").value=shift(3);
+ $("notice").textContent="일정이 추가되었습니다!";
+ $("filter").value="all";
+ render();
+});
+
+$("tasks").addEventListener("change",e=>{
+ if(e.target.dataset.check===undefined)return;
+ const id=Number(e.target.dataset.check);
+ const task=tasks.find(t=>t.id===id);
+ if(task){
+  task.done=e.target.checked;
+  save();
+  render();
+ }
+});
+
+$("tasks").addEventListener("click",e=>{
+ if(e.target.dataset.delete===undefined)return;
+ const id=Number(e.target.dataset.delete);
+ tasks=tasks.filter(t=>t.id!==id);
+ save();
+ render();
+});
+
+$("filter").addEventListener("change",render);
+render();
+</script>
+</body>
+</html>
